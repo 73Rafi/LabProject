@@ -1,0 +1,20 @@
+{
+  "name": "devloop-sms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DevLoop School Management System — Bangla + English school platform (admission, attendance, exams, fees, routine, parent portal, SMS).",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "seed": "npm run seed -w server",
+    "test": "npm test -w server"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+/* Palette taken from the project presentation: navy, warm orange, steel blue on cream. */
+@theme {
+  --font-sans: "Inter", "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-navy: #13203a;
+  --color-navy-soft: #1d2d4d;
+  --color-accent: #e07b30;
+  --color-accent-deep: #b3541e;
+  --color-accent-soft: #f6d3b6;
+  --color-brand: #2e6da4;
+  --color-brand-soft: #d3e2f0;
+  --color-cream: #f5f3ee;
+  --color-sand: #ece7dc;
+  --color-paper: #fbfaf7;
+  --color-line: #e2ddd1;
+  --color-ink: #1f2937;
+  --color-muted: #6b7280;
+  --color-ok: #3f7d4e;
+  --color-ok-soft: #dcebdc;
+  --color-bad: #b42318;
+  --color-bad-soft: #fbe2df;
+  --color-warn: #a15c07;
+  --color-warn-soft: #fbecc8;
+}
+
+html,
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+:lang(bn) body,
+body.lang-bn {
+  font-family: "Hind Siliguri", "Inter", system-ui, sans-serif;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus visible for keyboard users. */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #cfc8b8;
+  border-radius: 8px;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body,
+  html {
+    background: white !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+}
