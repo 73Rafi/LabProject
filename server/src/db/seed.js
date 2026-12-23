@@ -18,6 +18,7 @@ import { createExam, saveMarks, publishExam } from '../services/exams.js';
 import { generateMonthlyInvoices, recordPayment, applyLateFines, studentBalance } from '../services/fees.js';
 import { createNotice } from '../services/notices.js';
 import { generateSubscriptionInvoices, markSubscriptionPaid } from '../services/platform.js';
+import { saveBusRoute, listBusRoutes, enrollBus } from '../services/transport.js';
 
 // Deterministic pseudo-random numbers so every reset gives the same demo.
 function makeRng(seed) {
@@ -211,6 +212,13 @@ function buildSchool(db, spec) {
     if (acc.role === 'student') db.run('UPDATE students SET user_id = ? WHERE id = ?', userId, linked[0]);
     else for (const sid of linked) db.run('INSERT INTO parent_students (parent_id, student_id) VALUES (?, ?)', userId, sid);
   }
+
+  // Demo transport starts without a location: only an actual shared update is shown.
+  saveBusRoute(head, null, { name: 'Morning route', vehicle_no: `DEMO-${schoolId}-01`, driver_name: 'Demo Driver', driver_phone: '01700000001', capacity: 30,
+    stops: [{ name: spec.areas[0], pickup_time: '08:00', dropoff_time: '14:30' }, { name: spec.areas[1], pickup_time: '08:15', dropoff_time: '14:45' }] });
+  const firstRoute = listBusRoutes(head)[0];
+  const firstChild = spec.specialStudents[0]?.ref;
+  if (firstChild) enrollBus(head, firstChild.id, { stop_id: firstRoute.stops[0].id });
 
   // ---------- attendance for the recent school days ----------
   const offDays = String(db.get('SELECT weekly_off FROM schools WHERE id = ?', schoolId).weekly_off).split(',').map(Number);

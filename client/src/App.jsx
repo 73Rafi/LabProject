@@ -18,6 +18,7 @@ const Marksheet = lazy(() => import('./pages/Marksheet.jsx'));
 const Fees = lazy(() => import('./pages/Fees.jsx'));
 const Receipt = lazy(() => import('./pages/Receipt.jsx'));
 const Routine = lazy(() => import('./pages/Routine.jsx'));
+const Transport = lazy(() => import('./pages/Transport.jsx'));
 const Notices = lazy(() => import('./pages/Notices.jsx'));
 const UsersPage = lazy(() => import('./pages/Users.jsx'));
 const SettingsPage = lazy(() => import('./pages/Settings.jsx'));
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="/exams/:id" element={<Guard allow={isStaff}><ExamDetail /></Guard>} />
           <Route path="/fees" element={<Guard allow={isManager}><Fees /></Guard>} />
           <Route path="/routine" element={<Guard allow={isStaff}><Routine /></Guard>} />
+          <Route path="/transport" element={<Guard allow={(u) => isManager(u) || isFamily(u)}><Transport /></Guard>} />
           <Route path="/notices" element={<Guard allow={(u) => !!u.school_id}><Notices /></Guard>} />
           <Route path="/users" element={<Guard allow={isManager}><UsersPage /></Guard>} />
           <Route path="/settings" element={<Guard allow={isManager}><SettingsPage /></Guard>} />

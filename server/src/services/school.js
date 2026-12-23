@@ -1,6 +1,7 @@
 import { badRequest, conflict, notFound, str, int, bool } from '../lib/util.js';
 import { audit, requireRole, isStaff, isManager, SECTION_SELECT } from './common.js';
 import { myStudents } from './students.js';
+import { validateRoutineTimes } from './routine.js';
 
 /** Everything the UI needs to render menus and pickers for the signed-in user. */
 export function getMeta(ctx) {
@@ -91,6 +92,7 @@ export function updateSettings(ctx, input) {
     }
     const maxUsed = ctx.db.get('SELECT MAX(period) AS m FROM routine_slots WHERE school_id = ?', s.id).m ?? 0;
     if (input.periods.length < maxUsed) throw conflict(`The routine already uses period ${maxUsed}. Clear those slots first.`);
+    validateRoutineTimes(ctx, input.periods);
     periods = JSON.stringify(input.periods);
   }
   ctx.db.run(

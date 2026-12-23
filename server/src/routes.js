@@ -36,6 +36,7 @@ import {
   listPayments,
 } from './services/fees.js';
 import { getRoutine, setSlot } from './services/routine.js';
+import { listBusRoutes, saveBusRoute, studentTransport, enrollBus, cancelBus, updateBusLocation, familyTimetable } from './services/transport.js';
 import { listNotices, createNotice, deleteNotice, noticeSmsEstimate } from './services/notices.js';
 import { smsLog } from './services/sms.js';
 import { listUsers, createUser, updateUser, resetPassword } from './services/users.js';
@@ -146,6 +147,19 @@ export function buildApi() {
   // ---------- routine ----------
   api.get('/routine', h((ctx, req) => getRoutine(ctx, req.query)));
   api.put('/routine', h((ctx, req) => setSlot(ctx, req.body ?? {})));
+
+  // ---------- family timetable and school transport ----------
+  api.get('/family/timetable', h((ctx, req) => familyTimetable(ctx, req.query)));
+  api.get('/transport/routes', h((ctx) => listBusRoutes(ctx)));
+  api.post('/transport/routes', h((ctx, req) => saveBusRoute(ctx, null, req.body ?? {})));
+  api.put('/transport/routes/:id', h((ctx, req) => saveBusRoute(ctx, id(req), req.body ?? {})));
+  api.put('/transport/routes/:id/location', h((ctx, req) => updateBusLocation(ctx, id(req), req.body ?? {})));
+  api.get('/students/:id/transport', (req, res, next) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    next();
+  }, h((ctx, req) => studentTransport(ctx, id(req))));
+  api.put('/students/:id/transport', h((ctx, req) => enrollBus(ctx, id(req), req.body ?? {})));
+  api.delete('/students/:id/transport', h((ctx, req) => cancelBus(ctx, id(req))));
 
   // ---------- communication ----------
   api.get('/notices', h((ctx) => listNotices(ctx)));

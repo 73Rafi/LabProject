@@ -34,7 +34,7 @@ npm test
 | Head teacher | `head@hmhs.test` | `Head@2026` | Dashboard, approve discounts, publish the Class 10 Test Exam, void a payment, settings, audit log |
 | Office staff | `office@hmhs.test` | `Office@2026` | Admit a student, collect a fee (bKash TrxID), dues list and SMS reminders, print a receipt |
 | Teacher (class teacher 8-A) | `teacher@hmhs.test` | `Teacher@2026` | Take today's attendance for 8-A, enter Bangla marks for the Annual exam |
-| Parent (two children) | `parent@hmhs.test` | `Parent@2026` | Attendance calendar, results and marksheet, fee ledger and receipts, routine |
+| Parent (two children) | `parent@hmhs.test` | `Parent@2026` | Family timetable, school bus enrollment and tracking, driver call/SMS, attendance, results and fees |
 | Student | `student@hmhs.test` | `Student@2026` | Own attendance, results, fees |
 | DevLoop (platform) | `admin@devloop.test` | `DevLoop@2026` | Schools, MRR, subscription billing, onboard a new school, suspend a school |
 
@@ -91,8 +91,21 @@ The seed includes:
 
 **Routine and teachers**
 - The weekly timetable is Saturday–Thursday with a configurable bell schedule.
-- A teacher can never be in two classes in the same period.
+- Each class slot can have its own start/end time, supporting different shifts for siblings. Slots without custom times follow the school's bell schedule.
+- Actual overlapping times are rejected for both a section and a teacher, even across different period numbers. Separate shifts can use the same period number.
 - Assigning a teacher to a subject in the routine also grants marks-entry rights for it.
+
+**Parent timetable and school bus**
+- A parent can link two, three or more children from **Users → Children**. The dashboard combines all linked children's classes, start/end times and bus pickup/drop-off times, with date and child filters. Weekly holidays and school holidays have no scheduled journeys or classes.
+- **School bus** lets parents and students enroll each active child in a route and stop, change that selection or cancel. Siblings can use different routes and stop times. Capacity checks and route changes are atomic; a failed change preserves the previous enrollment.
+- Head teachers and office staff manage routes, vehicles, seat counts, drivers, stop times and active status. An occupied stop cannot be deleted and capacity cannot fall below active enrollments.
+- Enrolled families see only their own bus location and driver contact. The route catalog does not expose GPS positions or driver phone numbers. Calls use `tel:` and messages use `sms:` to open the device's phone/SMS app; SMS delivery uses that device and carrier.
+- An authorized school operator **on the bus** opens **School bus → Share location → Share this device's GPS**. GPS sharing runs while that dialog remains open; closing it stops sharing. Browser location permission and a secure context (HTTPS, or localhost for development) are required. Staff can also publish coordinates manually.
+- Tracking includes an interactive Leaflet/OpenStreetMap map with a bus marker, zoom controls and a follow/recenter button. New GPS fixes update the existing marker; dragging the map pauses following. The page checks for updates every 5 seconds while visible and shows the last update in Bangladesh time. Locations older than two minutes and connection failures are labelled clearly. Before the first GPS fix, the map shows a waiting screen. No bus position is fabricated, and a bus location does not confirm that a child is aboard. Continuous background GPS hardware integration is not included.
+- Map tiles load directly from `https://tile.openstreetmap.org` with visible attribution and the browser's normal caching. No map API key is required. Production headers allow only that external image host for tiles and allow GPS access for this app's origin; browser location permission is still required. See the [Leaflet reference](https://leafletjs.com/reference-1.9.4.html) and [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) before deploying at larger scale.
+- Existing databases receive the new tables/index automatically on startup; no reset is needed. Fresh demo data includes a route and one enrollment, with no fabricated GPS fix.
+
+Transport API: `GET/POST /api/transport/routes`, `PUT /api/transport/routes/:id`, `PUT /api/transport/routes/:id/location`, `GET/PUT/DELETE /api/students/:id/transport`, and `GET /api/family/timetable?date=YYYY-MM-DD`. All require a school session; mutations retain the existing CSRF protection.
 
 **SMS**
 - Messages are queued in an outbox and sent in the background, so a slow gateway never blocks the office.
@@ -148,4 +161,4 @@ scripts/dev.mjs   runs API + web together
 
 ## Out of scope (as agreed)
 
-Online classes, library, transport, fingerprint hardware.
+Online classes, library, fingerprint hardware, background GPS hardware integration.

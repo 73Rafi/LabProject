@@ -313,3 +313,163 @@ test('security: account locks after 5 wrong passwords', async () => {
   const r = await call('POST', '/auth/login', { body: { email: 'mahbub@hmhs.test', password: 'Teacher@2026' } });
   assert.equal(r.status, 429);
 });
+
+async function makeBusRoute(capacity = 3) {
+  const input = { name: `Test route ${db.get('SELECT COUNT(*) AS n FROM bus_routes').n}`, vehicle_no: 'TEST-123', driver_name: 'Test Driver', driver_phone: '01712345678', capacity,
+    stops: [{ name: 'North stop', pickup_time: '07:45', dropoff_time: '14:30' }, { name: 'South stop', pickup_time: '08:10', dropoff_time: '15:00' }] };
+  const created = await call('POST', '/transport/routes', { cookie: await office(), body: input });
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  return (await call('GET', '/transport/routes', { cookie: await head() })).body.find((r) => r.id === created.body.id);
+}
+
+test('transport map: production headers permit map tiles and first-party GPS sharing', async () => {
+  const response = await fetch(`${base}/health`);
+  assert.equal(response.status, 200);
+  const permissions = response.headers.get('permissions-policy');
+  assert.match(permissions, /geolocation=\(self\)/);
+  assert.match(permissions, /camera=\(\)/);
+  assert.match(permissions, /microphone=\(\)/);
+  const csp = response.headers.get('content-security-policy');
+  assert.match(csp, /img-src 'self' data: https:\/\/tile\.openstreetmap\.org;/);
+  assert.match(csp, /script-src 'self';/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  const child = (await call('GET', '/meta', { cookie: await parent() })).body.children[0];
+  const location = await fetch(`${base}/students/${child.id}/transport`, { headers: { Cookie: await parent() } });
+  assert.equal(location.status, 200);
+  assert.match(location.headers.get('cache-control'), /no-store/);
+});
+
+test('transport: enroll, change stops, enforce capacity atomically, cancel and reuse seats', async () => {
+  const route = await makeBusRoute(1);
+  const children = (await call('GET', '/meta', { cookie: await parent() })).body.children;
+  const [one, two] = children;
+  const path = (c) => `/students/${c.id}/transport`;
+  const enroll = (c, stop) => call('PUT', path(c), { cookie: sessions['parent@hmhs.test'], body: { stop_id: stop.id } });
+  assert.equal((await enroll(one, route.stops[0])).status, 200);
+  assert.equal((await enroll(two, route.stops[1])).status, 409);
+  const changed = await enroll(one, route.stops[1]);
+  assert.equal(changed.status, 200, JSON.stringify(changed.body));
+  assert.equal(changed.body.enrollment.pickup_time, '08:10');
+  assert.equal(changed.body.enrollment.driver_phone, '01712345678');
+  const otherRoute = await makeBusRoute(1);
+  assert.equal((await enroll(two, otherRoute.stops[0])).status, 200);
+  assert.equal((await enroll(one, otherRoute.stops[0])).status, 409);
+  assert.equal((await call('GET', path(one), { cookie: await parent() })).body.enrollment.route_id, route.id, 'failed switch must preserve original enrollment');
+  assert.equal((await call('DELETE', path(one), { cookie: await parent() })).status, 200);
+  assert.equal((await enroll(two, route.stops[0])).status, 200);
+  assert.equal((await call('GET', path(one), { cookie: await parent() })).body.enrollment, null);
+});
+
+test('transport: parents and students see only linked transport; route locations stay private', async () => {
+  const cookie = await parent();
+  const own = (await call('GET', '/meta', { cookie })).body.children[0];
+  const other = await findStudent('Farhana');
+  const route = await makeBusRoute();
+  const otherSchool = await as('head@sis.test', 'Head@2026');
+  const foreignRoute = (await call('GET', '/transport/routes', { cookie: otherSchool })).body[0];
+  const catalog = await call('GET', '/transport/routes', { cookie });
+  assert.ok(catalog.body.every((r) => r.latitude === undefined && r.driver_phone === undefined));
+  assert.equal((await call('GET', '/transport/routes')).status, 401);
+  assert.equal((await call('GET', '/transport/routes', { cookie: await teacher() })).status, 403);
+  for (const method of ['GET', 'PUT', 'DELETE']) assert.equal((await call(method, `/students/${other.id}/transport`, { cookie, body: method === 'PUT' ? { stop_id: route.stops[0].id } : undefined })).status, 403);
+  assert.equal((await call('PUT', `/students/${own.id}/transport`, { cookie, body: { stop_id: foreignRoute.stops[0].id } })).status, 404);
+  assert.equal((await call('GET', `/students/${own.id}/transport`, { cookie: otherSchool })).status, 404);
+  assert.equal((await call('POST', '/transport/routes', { cookie, body: route })).status, 403);
+  assert.equal((await call('PUT', `/transport/routes/${route.id}/location`, { cookie, body: { latitude: 23.7, longitude: 90.3, trip_status: 'pickup' } })).status, 403);
+  const studentCookie = await as('student@hmhs.test', 'Student@2026');
+  const studentId = (await call('GET', '/meta', { cookie: studentCookie })).body.children[0].id;
+  assert.equal((await call('PUT', `/students/${studentId}/transport`, { cookie: studentCookie, body: { stop_id: route.stops[0].id } })).status, 200);
+  assert.equal((await call('GET', `/students/${other.id}/transport`, { cookie: studentCookie })).status, 403);
+});
+
+test('transport: validate routes and coordinates; retain enrolled stops and show timestamped updates', async () => {
+  const route = await makeBusRoute();
+  const child = (await call('GET', '/meta', { cookie: await parent() })).body.children[0];
+  await call('PUT', `/students/${child.id}/transport`, { cookie: await parent(), body: { stop_id: route.stops[0].id } });
+  let tracking = (await call('GET', `/students/${child.id}/transport`, { cookie: await parent() })).body.enrollment;
+  assert.equal(tracking.latitude, null);
+  assert.equal(tracking.location_updated_at, null);
+  const location = { latitude: 23.7331234, longitude: 90.3712345, location_label: 'School gate', trip_status: 'at_school' };
+  for (const invalid of [{ latitude: 91 }, { longitude: '' }, { latitude: false }, { trip_status: 'flying' }]) {
+    assert.equal((await call('PUT', `/transport/routes/${route.id}/location`, { cookie: await office(), body: { ...location, ...invalid } })).status, 400);
+  }
+  assert.equal((await call('PUT', `/transport/routes/${route.id}/location`, { cookie: await office(), body: location })).status, 200);
+  tracking = (await call('GET', `/students/${child.id}/transport`, { cookie: await parent() })).body.enrollment;
+  assert.equal(tracking.latitude, location.latitude);
+  assert.equal(tracking.trip_status, 'at_school');
+  assert.ok(Number.isFinite(Date.parse(tracking.location_updated_at)));
+  const saved = await call('PUT', `/transport/routes/${route.id}`, { cookie: await head(), body: { ...route, name: 'Should roll back', stops: [route.stops[1]] } });
+  assert.equal(saved.status, 409);
+  assert.equal(db.get('SELECT name FROM bus_routes WHERE id = ?', route.id).name, route.name);
+  assert.equal((await call('PUT', `/transport/routes/${route.id}`, { cookie: await head(), body: { ...route, stops: [{ ...route.stops[0], pickup_time: '25:00' }] } })).status, 400);
+  assert.equal((await call('PUT', `/transport/routes/${route.id}`, { cookie: await head(), body: { ...route, active: 0 } })).status, 200);
+  assert.equal((await call('PUT', `/students/${child.id}/transport`, { cookie: await parent(), body: { stop_id: route.stops[0].id } })).status, 409);
+  assert.equal((await call('DELETE', `/students/${child.id}/transport`, { cookie: await parent() })).status, 200);
+});
+
+test('family timetable: three children, distinct class and bus times, date filtering and holidays', async () => {
+  const cookie = await parent();
+  const parentId = (await call('GET', '/auth/me', { cookie })).body.user.id;
+  const third = await findStudent('Farhana');
+  db.run('INSERT INTO parent_students (parent_id, student_id) VALUES (?, ?)', parentId, third.id);
+  const children = (await call('GET', '/meta', { cookie })).body.children;
+  const route = await makeBusRoute(4);
+  const schoolDate = `${todayDhaka().slice(0, 4)}-06-06`;
+  let selected = schoolDate;
+  while (dayOfWeek(selected) === 5 || db.get('SELECT 1 FROM holidays WHERE school_id = 1 AND date = ?', selected)) selected = addDays(selected, 1);
+  const day = dayOfWeek(selected);
+  const slot = db.get('SELECT * FROM routine_slots WHERE section_id = ? AND day = ? ORDER BY period LIMIT 1', children[0].section_id, day);
+  try {
+    const changed = await call('PUT', '/routine', { cookie: await head(), body: { ...slot, teacher_id: null, start_time: '15:00', end_time: '15:45' } });
+    assert.equal(changed.status, 200, JSON.stringify(changed.body));
+    for (let i = 0; i < children.length; i++) assert.equal((await call('PUT', `/students/${children[i].id}/transport`, { cookie, body: { stop_id: route.stops[i % 2].id } })).status, 200);
+    const response = await call('GET', `/family/timetable?date=${selected}`, { cookie });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal(response.body.children.length, 3);
+    assert.ok(response.body.children.every((c) => c.slots.every((s) => s.day === day)));
+    assert.equal(response.body.children.find((c) => c.id === children[0].id).end_time, '15:45');
+    assert.equal(response.body.children[0].transport.pickup_time, '07:45');
+    assert.equal(response.body.children[1].transport.pickup_time, '08:10');
+    assert.ok(response.body.children.some((c) => c.end_time !== '15:45'));
+    let friday = selected;
+    while (dayOfWeek(friday) !== 5) friday = addDays(friday, 1);
+    const holiday = await call('GET', `/family/timetable?date=${friday}`, { cookie });
+    assert.equal(holiday.body.school_day, false);
+    assert.ok(holiday.body.children.every((c) => c.slots.length === 0 && c.start_time === null));
+    const named = await call('GET', `/family/timetable?date=${selected.slice(0, 4)}-12-16`, { cookie });
+    assert.equal(named.body.holiday, 'Victory Day');
+    assert.ok(named.body.children.every((c) => !c.slots.length));
+    assert.equal((await call('GET', '/family/timetable?date=invalid', { cookie })).status, 400);
+    assert.equal((await call('GET', '/family/timetable', { cookie: await head() })).status, 403);
+  } finally {
+    await call('PUT', '/routine', { cookie: await head(), body: slot });
+    db.run('DELETE FROM parent_students WHERE parent_id = ? AND student_id = ?', parentId, third.id);
+  }
+});
+
+test('routine: actual time overlaps across periods are rejected, separate shifts are allowed', async () => {
+  const meta = (await call('GET', '/meta', { cookie: await head() })).body;
+  const [a, b] = meta.sections;
+  const slotA = db.get('SELECT * FROM routine_slots WHERE section_id = ? AND teacher_id IS NOT NULL LIMIT 1', a.id);
+  const slotB = db.get('SELECT * FROM routine_slots WHERE section_id = ? AND day = ? AND period != ? LIMIT 1', b.id, slotA.day, slotA.period);
+  assert.ok(slotB);
+  const shiftSection = db.run('INSERT INTO sections (school_id, class_id, name) VALUES (1, ?, ?)', b.class_id, 'Test shift').id;
+  try {
+    assert.equal((await call('PUT', '/routine', { cookie: await head(), body: { ...slotA, start_time: '16:00', end_time: '16:45' } })).status, 200);
+    const overlap = await call('PUT', '/routine', { cookie: await head(), body: { ...slotB, teacher_id: slotA.teacher_id, start_time: '16:30', end_time: '17:15' } });
+    assert.equal(overlap.status, 409);
+    const malformed = await call('PUT', '/routine', { cookie: await head(), body: { ...slotB, teacher_id: null, start_time: '16:00', end_time: '15:00' } });
+    assert.equal(malformed.status, 400);
+    const separate = await call('PUT', '/routine', { cookie: await head(), body: { ...slotB, section_id: shiftSection, period: slotA.period, teacher_id: slotA.teacher_id, start_time: '16:45', end_time: '17:30' } });
+    assert.equal(separate.status, 200, JSON.stringify(separate.body));
+    const periods = [...meta.school.periods];
+    periods[slotB.period - 1] = '16:15-17:00';
+    assert.equal((await call('PUT', '/settings', { cookie: await head(), body: { periods } })).status, 409);
+  } finally {
+    db.run('DELETE FROM routine_slots WHERE section_id = ?', shiftSection);
+    db.run('DELETE FROM sections WHERE id = ?', shiftSection);
+    await call('PUT', '/routine', { cookie: await head(), body: { ...slotB, subject_id: null } });
+    await call('PUT', '/routine', { cookie: await head(), body: slotA });
+    await call('PUT', '/routine', { cookie: await head(), body: slotB });
+  }
+});

@@ -4,15 +4,48 @@ import { forbidden } from '../lib/util.js';
 
 const DAYS = [6, 0, 1, 2, 3, 4, 5]; // Bangladesh week starts on Saturday.
 
-const SLOT_SELECT = `
+export const SLOT_SELECT = `
   SELECT r.id, r.section_id, r.day, r.period, r.room, r.subject_id, r.teacher_id,
+         rt.start_time, rt.end_time,
          sub.name AS subject_name, sub.name_bn AS subject_name_bn, u.name AS teacher_name,
          sec.name AS section_name, c.name AS class_name
   FROM routine_slots r
   JOIN subjects sub ON sub.id = r.subject_id
   JOIN sections sec ON sec.id = r.section_id
   JOIN classes c ON c.id = sec.class_id
+  LEFT JOIN routine_slot_times rt ON rt.slot_id = r.id
   LEFT JOIN users u ON u.id = r.teacher_id`;
+
+export function clockTime(value, label = 'Time') {
+  if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+    throw badRequest(`${label} must be a valid time (HH:MM).`);
+  }
+  return value;
+}
+
+export function withSlotTime(ctx, slot) {
+  const defaults = JSON.parse(ctx.school.periods)[slot.period - 1]?.split('-') ?? [];
+  const start_time = slot.start_time ?? defaults[0];
+  const end_time = slot.end_time ?? defaults[1];
+  return { ...slot, start_time, end_time, time: `${start_time}-${end_time}` };
+}
+
+/** Keep changing the default bell schedule from overlapping custom class times. */
+export function validateRoutineTimes(ctx, periods) {
+  const proposed = { ...ctx, school: { ...ctx.school, periods: JSON.stringify(periods) } };
+  const slots = ctx.db.all(`${SLOT_SELECT} WHERE r.school_id = ? ORDER BY r.day, r.period`, ctx.user.school_id).map((s) => withSlotTime(proposed, s));
+  const scheduled = new Map();
+  for (const slot of slots) {
+    const keys = [`section:${slot.section_id}:${slot.day}`];
+    if (slot.teacher_id) keys.push(`teacher:${slot.teacher_id}:${slot.day}`);
+    for (const key of keys) {
+      const previous = scheduled.get(key) ?? [];
+      if (previous.some((s) => s.start_time < slot.end_time && s.end_time > slot.start_time)) throw conflict('The proposed bell schedule overlaps existing class or teacher times. Adjust the routine first.');
+      previous.push(slot);
+      scheduled.set(key, previous);
+    }
+  }
+}
 
 function schoolDays(school) {
   const off = weeklyOffDays(school);
@@ -26,7 +59,7 @@ export function getRoutine(ctx, { section_id, teacher_id } = {}) {
     const tid = teacher_id ? int(teacher_id, 'Teacher') : ctx.user.id;
     if (!isStaff(ctx.user)) throw forbidden();
     const slots = ctx.db.all(`${SLOT_SELECT} WHERE r.school_id = ? AND r.teacher_id = ? ORDER BY r.day, r.period`, ctx.user.school_id, tid);
-    return { mode: 'teacher', teacher_id: tid, periods, days, slots, weekly_periods: slots.length };
+    return { mode: 'teacher', teacher_id: tid, periods, days, slots: slots.map((s) => withSlotTime(ctx, s)), weekly_periods: slots.length };
   }
   const section = loadSection(ctx, int(section_id, 'Section'));
   const own = ownStudentIds(ctx);
@@ -44,7 +77,7 @@ export function getRoutine(ctx, { section_id, teacher_id } = {}) {
     section: { id: section.id, name: section.name, class_name: section.class_name, class_id: section.class_id },
     periods,
     days,
-    slots,
+    slots: slots.map((s) => withSlotTime(ctx, s)),
   };
 }
 
@@ -64,6 +97,18 @@ export function setSlot(ctx, input) {
     });
   }
 
+  const customTime = !!(input.start_time || input.end_time);
+  const [defaultStart, defaultEnd] = periods[period - 1].split('-');
+  const startTime = clockTime(customTime ? input.start_time : defaultStart, 'Start time');
+  const endTime = clockTime(customTime ? input.end_time : defaultEnd, 'End time');
+  if (startTime >= endTime) throw badRequest('Class end time must be after its start time.');
+  const overlaps = (slot) => {
+    const timed = withSlotTime(ctx, slot);
+    return startTime < timed.end_time && endTime > timed.start_time;
+  };
+  const classClash = ctx.db.all(`${SLOT_SELECT} WHERE r.section_id = ? AND r.day = ? AND r.period != ?`, section.id, day, period).find(overlaps);
+  if (classClash) throw conflict(`This class overlaps period ${classClash.period} in the same section.`);
+
   const subject = ctx.db.get('SELECT * FROM subjects WHERE id = ? AND class_id = ?', int(input.subject_id, 'Subject'), section.class_id);
   if (!subject) throw badRequest("That subject is not taught in this section's class.");
   const teacherId = int(input.teacher_id, 'Teacher', { optional: true });
@@ -74,16 +119,8 @@ export function setSlot(ctx, input) {
       ctx.user.school_id,
     );
     if (!teacher) throw badRequest('Choose an active teacher of this school.');
-    const clash = ctx.db.get(
-      `${SLOT_SELECT} WHERE r.teacher_id = ? AND r.day = ? AND r.period = ? AND r.section_id != ?`,
-      teacherId,
-      day,
-      period,
-      section.id,
-    );
-    if (clash) {
-      throw conflict(`${teacher.name} already teaches ${clash.subject_name} in ${clash.class_name}-${clash.section_name} at that time.`);
-    }
+    const timeClash = ctx.db.all(`${SLOT_SELECT} WHERE r.teacher_id = ? AND r.day = ? AND NOT (r.section_id = ? AND r.period = ?)`, teacherId, day, section.id, period).find(overlaps);
+    if (timeClash) throw conflict(`${teacher.name} already teaches another class during these times.`);
     const otherTeacher = ctx.db.get(
       `SELECT u.name FROM routine_slots r JOIN users u ON u.id = r.teacher_id
        WHERE r.section_id = ? AND r.subject_id = ? AND r.teacher_id != ?
@@ -110,6 +147,13 @@ export function setSlot(ctx, input) {
       teacherId,
       room,
     );
+    const slot = ctx.db.get('SELECT id FROM routine_slots WHERE section_id = ? AND day = ? AND period = ?', section.id, day, period);
+    if (customTime) {
+      ctx.db.run(`INSERT INTO routine_slot_times (slot_id, start_time, end_time) VALUES (?, ?, ?)
+        ON CONFLICT (slot_id) DO UPDATE SET start_time = excluded.start_time, end_time = excluded.end_time`, slot.id, startTime, endTime);
+    } else {
+      ctx.db.run('DELETE FROM routine_slot_times WHERE slot_id = ?', slot.id);
+    }
     audit(ctx, 'routine.set', 'section', section.id, { day, period, subject: subject.id, teacher: teacherId });
     return { ok: true };
   });
@@ -118,16 +162,14 @@ export function setSlot(ctx, input) {
 /** Today's periods for a teacher (dashboard). */
 export function teacherToday(ctx, teacherId) {
   const today = dayOfWeek(todayDhaka());
-  const periods = JSON.parse(ctx.school.periods);
   return ctx.db
     .all(`${SLOT_SELECT} WHERE r.school_id = ? AND r.teacher_id = ? AND r.day = ? ORDER BY r.period`, ctx.user.school_id, teacherId, today)
-    .map((s) => ({ ...s, time: periods[s.period - 1] }));
+    .map((s) => withSlotTime(ctx, s));
 }
 
 export function sectionToday(ctx, sectionId) {
   const today = dayOfWeek(todayDhaka());
-  const periods = JSON.parse(ctx.school.periods);
   return ctx.db
     .all(`${SLOT_SELECT} WHERE r.section_id = ? AND r.day = ? ORDER BY r.period`, sectionId, today)
-    .map((s) => ({ ...s, time: periods[s.period - 1] }));
+    .map((s) => withSlotTime(ctx, s));
 }

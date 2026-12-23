@@ -248,7 +248,52 @@ CREATE TABLE IF NOT EXISTS routine_slots (
   room       TEXT,
   UNIQUE (section_id, day, period)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS ux_routine_teacher ON routine_slots (teacher_id, day, period) WHERE teacher_id IS NOT NULL;
+-- Actual time ranges, including different shifts, are checked by the routine service.
+DROP INDEX IF EXISTS ux_routine_teacher;
+CREATE INDEX IF NOT EXISTS ix_routine_teacher ON routine_slots (teacher_id, day) WHERE teacher_id IS NOT NULL;
+
+-- Optional actual times for a class (different children may attend different shifts).
+CREATE TABLE IF NOT EXISTS routine_slot_times (
+  slot_id INTEGER PRIMARY KEY REFERENCES routine_slots(id) ON DELETE CASCADE,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  CHECK (start_time < end_time)
+);
+
+CREATE TABLE IF NOT EXISTS bus_routes (
+  id INTEGER PRIMARY KEY,
+  school_id INTEGER NOT NULL REFERENCES schools(id),
+  name TEXT NOT NULL,
+  vehicle_no TEXT NOT NULL,
+  driver_name TEXT NOT NULL,
+  driver_phone TEXT NOT NULL,
+  capacity INTEGER NOT NULL CHECK (capacity > 0),
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  trip_status TEXT NOT NULL DEFAULT 'idle' CHECK (trip_status IN ('idle', 'pickup', 'at_school', 'dropoff', 'delayed')),
+  latitude REAL,
+  longitude REAL,
+  location_label TEXT,
+  location_updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS bus_stops (
+  id INTEGER PRIMARY KEY,
+  route_id INTEGER NOT NULL REFERENCES bus_routes(id),
+  name TEXT NOT NULL,
+  pickup_time TEXT NOT NULL,
+  dropoff_time TEXT NOT NULL,
+  CHECK (pickup_time < dropoff_time),
+  UNIQUE (route_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS bus_enrollments (
+  student_id INTEGER PRIMARY KEY REFERENCES students(id),
+  school_id INTEGER NOT NULL REFERENCES schools(id),
+  stop_id INTEGER NOT NULL REFERENCES bus_stops(id),
+  enrolled_by INTEGER NOT NULL REFERENCES users(id),
+  enrolled_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_bus_enrollment_stop ON bus_enrollments(stop_id);
 
 CREATE TABLE IF NOT EXISTS notices (
   id         INTEGER PRIMARY KEY,

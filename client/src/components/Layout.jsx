@@ -17,6 +17,7 @@ import {
   Baby,
   Languages,
   KeyRound,
+  Bus,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useLang, useRoleLabel } from '../lib/i18n.jsx';
@@ -30,6 +31,7 @@ function useNav() {
   if (r === 'superadmin') return [{ to: '/platform', label: L('Schools & billing', 'স্কুল ও বিলিং'), icon: Building2 }];
   const items = [{ to: '/', label: L('Dashboard', 'ড্যাশবোর্ড'), icon: LayoutDashboard, end: true }];
   if (r === 'student' || r === 'parent') {
+    items.push({ to: '/transport', label: L('School bus', 'স্কুল বাস'), icon: Bus });
     for (const c of meta?.children ?? []) items.push({ to: `/child/${c.id}`, label: nm(c).split(' ')[0], icon: Baby });
     items.push({ to: '/notices', label: L('Notices', 'নোটিশ'), icon: Megaphone });
     return items;
@@ -41,6 +43,7 @@ function useNav() {
   items.push({ to: '/routine', label: L('Class routine', 'ক্লাস রুটিন'), icon: CalendarClock });
   items.push({ to: '/notices', label: r === 'teacher' ? L('Notices', 'নোটিশ') : L('Notices & SMS', 'নোটিশ ও এসএমএস'), icon: Megaphone });
   if (r !== 'teacher') {
+    items.push({ to: '/transport', label: L('School bus', 'স্কুল বাস'), icon: Bus });
     items.push({ to: '/users', label: L('Users', 'ব্যবহারকারী'), icon: UserCog });
     items.push({ to: '/settings', label: L('Settings', 'সেটিংস'), icon: Settings });
   }

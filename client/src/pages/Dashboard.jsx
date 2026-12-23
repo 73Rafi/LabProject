@@ -19,6 +19,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { useLang } from '../lib/i18n.jsx';
 import { Card, PageHeader, Stat, Badge, Loading, ErrorBox, Empty, ProgressBar, Button, Table, Th, Td, Notice } from '../components/ui.jsx';
 import { ColumnChart, LineChart, BarList, Legend } from '../components/charts.jsx';
+import FamilyTimetable from '../components/FamilyTimetable.jsx';
 
 export function AttendanceBadge({ status }) {
   const { L } = useLang();
@@ -415,6 +416,7 @@ function FamilyDashboard({ d }) {
   const { L, num, pct, money, gpa, date, nm } = useLang();
   return (
     <>
+      <FamilyTimetable />
       <div className="grid gap-5 lg:grid-cols-2">
         {d.children.map((c) => (
           <Card
@@ -449,18 +451,6 @@ function FamilyDashboard({ d }) {
                 <p className="truncate text-xs text-muted">{c.latest_result ? `${c.latest_result.grade} · ${c.latest_result.name}` : L('No result yet', 'ফলাফল নেই')}</p>
               </div>
             </div>
-            {c.today_routine.length > 0 && (
-              <div className="mt-4">
-                <p className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">{L("Today's classes", 'আজকের ক্লাস')}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {c.today_routine.map((p) => (
-                    <Badge key={p.id} tone="brand">
-                      {num(p.period)}. {nm(p, 'subject_name')}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            )}
             <Link to={`/child/${c.id}`} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
               {L('Attendance, results & fees', 'হাজিরা, ফলাফল ও ফি')} <ArrowRight className="size-4" />
             </Link>

@@ -40,6 +40,79 @@ body.lang-bn {
   font-variant-numeric: tabular-nums;
 }
 
+/* One illustrated journey per child; the same reading order stacks on phones. */
+.family-journey {
+  display: grid;
+  grid-template-columns: repeat(var(--journey-stops), minmax(0, 1fr));
+  padding: 1.5rem 1rem;
+}
+
+.family-journey-step {
+  position: relative;
+  min-width: 0;
+  padding: 0 0.5rem;
+  text-align: center;
+}
+
+.family-journey-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1.75rem;
+  left: calc(50% + 2rem);
+  width: calc(100% - 4rem);
+  border-top: 2px dashed var(--child-line);
+}
+
+.family-journey-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 auto 0.75rem;
+  place-items: center;
+  border: 1px solid var(--child-line);
+  border-radius: 1.125rem;
+  background: var(--child-soft);
+  color: var(--child-color);
+}
+
+.family-journey-content {
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .family-journey {
+    grid-template-columns: 1fr;
+    padding: 1.25rem;
+  }
+
+  .family-journey-step {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0 0 1.5rem;
+    text-align: left;
+  }
+
+  .family-journey-step:last-child {
+    padding-bottom: 0;
+  }
+
+  .family-journey-step:not(:last-child)::after {
+    top: 3.75rem;
+    left: 1.75rem;
+    width: 0;
+    height: calc(100% - 4rem);
+    border-top: 0;
+    border-left: 2px dashed var(--child-line);
+  }
+
+  .family-journey-icon {
+    margin: 0;
+  }
+}
+
 /* Focus visible for keyboard users. */
 :focus-visible {
   outline: 2px solid var(--color-brand);
