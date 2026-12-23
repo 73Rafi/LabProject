@@ -40,6 +40,16 @@ CREATE TABLE IF NOT EXISTS users (
   created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Short-lived, single-use credentials for the StudyNest SSO handoff.
+CREATE TABLE IF NOT EXISTS studynest_sso_tickets (
+  ticket_hash TEXT PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at  TEXT NOT NULL,
+  consumed_at TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_studynest_sso_tickets_expiry ON studynest_sso_tickets (expires_at);
+
 CREATE TABLE IF NOT EXISTS classes (
   id            INTEGER PRIMARY KEY,
   school_id     INTEGER NOT NULL REFERENCES schools(id),

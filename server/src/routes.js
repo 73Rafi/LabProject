@@ -41,6 +41,8 @@ import { listNotices, createNotice, deleteNotice, noticeSmsEstimate } from './se
 import { smsLog } from './services/sms.js';
 import { listUsers, createUser, updateUser, resetPassword } from './services/users.js';
 import { platformOverview, onboardSchool, setSchoolStatus, generateSubscriptionInvoices, markSubscriptionPaid } from './services/platform.js';
+import { createStudyNestTicket, redeemStudyNestTicket, studyNestLaunchUrl } from './services/studynest-sso.js';
+import { config } from './config.js';
 
 const ctxOf = (req) => ({ db: req.app.locals.db, user: req.user, school: req.school });
 
@@ -66,20 +68,36 @@ export function buildApi() {
     const db = req.app.locals.db;
     const user = login(db, req.body ?? {});
     setSessionCookie(res, user);
-    res.json({ user: publicUser(user) });
+    res.json({ user: { ...publicUser(user), studynest_enabled: Boolean(config.studyNestUrl && config.studyNestSsoSecret) } });
   });
   api.post('/auth/logout', (req, res) => {
     clearSessionCookie(res);
     res.json({ ok: true });
   });
 
+  // StudyNest redeems opaque SSO tickets server-to-server with the shared secret.
+  api.post('/auth/studynest/exchange', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const profile = redeemStudyNestTicket(
+      req.app.locals.db,
+      req.body?.ticket,
+      req.get('x-studynest-sso-secret'),
+    );
+    res.json({ user: profile });
+  });
+
   api.use(authenticate);
 
-  api.get('/auth/me', (req, res) => res.json({ user: publicUser(req.user) }));
+  api.get('/auth/me', (req, res) => res.json({ user: { ...publicUser(req.user), studynest_enabled: Boolean(config.studyNestUrl && config.studyNestSsoSecret) } }));
   api.post('/auth/change-password', (req, res) => {
     const user = changePassword(ctxOf(req), req.body ?? {});
     setSessionCookie(res, user); // keep this device signed in; others are signed out
     res.json({ ok: true });
+  });
+  api.get('/auth/studynest/launch', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { ticket } = createStudyNestTicket(req.app.locals.db, req.user);
+    res.redirect(303, studyNestLaunchUrl(config.studyNestUrl, ticket));
   });
 
   // ---------- platform (DevLoop super-admin) ----------

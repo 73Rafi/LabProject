@@ -36,6 +36,8 @@ export const config = {
   dbFile: process.env.DB_FILE || path.join(dataDir, 'sms.db'),
   sessionHours: Number(process.env.SESSION_HOURS || 12),
   cookieName: 'sms_session',
+  studyNestUrl: process.env.STUDYNEST_URL || '',
+  studyNestSsoSecret: process.env.STUDYNEST_SSO_SECRET || '',
   // SMS gateway: 'log' simulates delivery (development); 'http' posts to SMS_API_URL.
   smsProvider: process.env.SMS_PROVIDER || 'log',
   smsApiUrl: process.env.SMS_API_URL || '',

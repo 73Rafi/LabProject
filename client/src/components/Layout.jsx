@@ -18,6 +18,7 @@ import {
   Languages,
   KeyRound,
   Bus,
+  BookOpenCheck,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useLang, useRoleLabel } from '../lib/i18n.jsx';
@@ -140,6 +141,16 @@ export default function Layout() {
             {item.label}
           </NavLink>
         ))}
+        {user.role === 'student' && user.studynest_enabled && (
+          <a
+            href="/api/auth/studynest/launch"
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/8 hover:text-white"
+            onClick={() => setOpen(false)}
+          >
+            <BookOpenCheck className="size-4.5 shrink-0" />
+            {L('Open StudyNest', 'StudyNest খুলুন')}
+          </a>
+        )}
       </nav>
       <div className="border-t border-white/10 p-3">
         <div className="px-2 pb-2">

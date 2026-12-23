@@ -412,10 +412,32 @@ function NoticeList({ notices }) {
   );
 }
 
-function FamilyDashboard({ d }) {
+function StudyNestCard({ enabled }) {
+  const { L } = useLang();
+  return (
+    <Card
+      className="mb-5"
+      title="StudyNest"
+      actions={enabled && (
+        <a href="/api/auth/studynest/launch">
+          <Button size="sm" icon={BookOpenCheck}>{L('Open StudyNest', 'StudyNest খুলুন')}</Button>
+        </a>
+      )}
+    >
+      <p className="text-sm text-muted">
+        {enabled
+          ? L('Continue to your StudyNest planner with your school sign-in.', 'স্কুলের লগইন ব্যবহার করে StudyNest planner-এ যান।')
+          : L('StudyNest sign-in is not configured yet. Ask your school administrator to finish the SSO setup.', 'StudyNest sign-in এখনো সেটআপ করা হয়নি। SSO setup সম্পন্ন করতে স্কুল administrator-কে বলুন।')}
+      </p>
+    </Card>
+  );
+}
+
+function FamilyDashboard({ d, user }) {
   const { L, num, pct, money, gpa, date, nm } = useLang();
   return (
     <>
+      {user.role === 'student' && <StudyNestCard enabled={user.studynest_enabled} />}
       <FamilyTimetable />
       <div className="grid gap-5 lg:grid-cols-2">
         {d.children.map((c) => (
@@ -477,7 +499,7 @@ export default function Dashboard() {
       {loading && !data && <Loading />}
       {data?.role === 'manager' && <ManagerDashboard d={data} />}
       {data?.role === 'teacher' && <TeacherDashboard d={data} />}
-      {data?.role === 'family' && <FamilyDashboard d={data} />}
+      {data?.role === 'family' && <FamilyDashboard d={data} user={user} />}
     </>
   );
 }

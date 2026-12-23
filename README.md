@@ -158,6 +158,27 @@ scripts/dev.mjs   runs API + web together
 | `SMS_PROVIDER` | `log` | `log` simulates delivery; `http` posts to a gateway |
 | `SMS_API_URL`, `SMS_API_KEY`, `SMS_SENDER_ID` | — / — / `DevLoopSMS` | Gateway settings. The JSON body is `{api_key, senderid, number, message}`; adjust it in `server/src/services/sms.js` for the chosen provider |
 | `SMS_RATE_BDT` | `0.35` | Cost per SMS segment, used in usage reports |
+| `STUDYNEST_URL` | — | HTTPS StudyNest page opened after a student signs in to the school system, for example `https://studynest.example/` |
+| `STUDYNEST_SSO_SECRET` | — | Long random secret shared by both backends to redeem one-time StudyNest login tickets |
+
+### StudyNest single sign-on
+
+Set `STUDYNEST_URL` and `STUDYNEST_SSO_SECRET` on the school system server and restart it. Use HTTPS for both deployed sites and generate a long random secret (for example, `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`). Put the same secret in StudyNest's backend environment; never put it in frontend code.
+
+After an active student signs in, **Open StudyNest** appears in the school system sidebar. It creates a random ticket that expires after 60 seconds, stores only its SHA-256 hash, and redirects to StudyNest with the ticket in the URL fragment. The ticket is accepted once.
+
+StudyNest's frontend should read `sso_ticket` from `window.location.hash`, clear the fragment with `history.replaceState`, and send the ticket to its own backend. That backend redeems it server-to-server:
+
+```http
+POST <school-system-origin>/api/auth/studynest/exchange
+Content-Type: application/json
+X-Requested-With: devloop-sms
+X-StudyNest-SSO-Secret: <shared secret>
+
+{"ticket":"<ticket from URL fragment>"}
+```
+
+A successful response contains `{ "user": { "sub", "student_id", "student_code", "school_id", "school_name", "name", "name_bn", "email", "role", "grade" } }`. StudyNest creates its own session from this verified response. It rejects errors, creates the session only on the server, and does not log or retain the ticket. The school backend consumes each ticket atomically and returns `401` for expired or reused tickets. StudyNest callback implementation and environment setup are in that project's `SSO.md`.
 
 ## Out of scope (as agreed)
 
