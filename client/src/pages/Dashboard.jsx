@@ -161,7 +161,7 @@ function ManagerDashboard({ d }) {
               </dd>
             </div>
             <div className="border-t border-line pt-3">
-              <dt className="text-muted">{L('DevLoop subscription', 'ডেভলুপ সাবস্ক্রিপশন')}</dt>
+              <dt className="text-muted">{L('Pathshala360 subscription', 'পাঠশালা৩৬০ সাবস্ক্রিপশন')}</dt>
               <dd className="mt-0.5 text-xs text-muted">
                 <span className="num text-base font-semibold text-navy">{money(d.subscription.monthly)}</span> / {L('month', 'মাস')} = {num(d.subscription.active_students)} ×{' '}
                 {money(d.subscription.rate)}
@@ -491,7 +491,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader
-        eyebrow={meta?.school ? nm(meta.school) : 'DevLoop SMS'}
+        eyebrow={meta?.school ? nm(meta.school) : 'Pathshala360'}
         title={`${L('Welcome', 'স্বাগতম')}, ${nm(user)}`}
         subtitle={data ? date(data.today) : ''}
       />

@@ -73,7 +73,7 @@ export default function Platform() {
   return (
     <>
       <PageHeader
-        eyebrow="DevLoop"
+        eyebrow="Pathshala360"
         title={L('Schools & billing', 'স্কুল ও বিলিং')}
         subtitle={L('Subscription: BDT 12 per active student per month, all modules included.', 'সাবস্ক্রিপশন: প্রতি সক্রিয় শিক্ষার্থী মাসে ১২ টাকা, সব মডিউলসহ।')}
         actions={

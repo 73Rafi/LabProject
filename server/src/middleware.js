@@ -71,7 +71,7 @@ export function authenticate(req, res, next) {
   if (user.school_id) {
     school = db.get('SELECT * FROM schools WHERE id = ?', user.school_id);
     if (!school || school.status !== 'active') {
-      return next(new HttpError(403, "This school's subscription is suspended. Please contact DevLoop support."));
+      return next(new HttpError(403, "This school's subscription is suspended. Please contact Pathshala360 support."));
     }
   }
   req.user = user;

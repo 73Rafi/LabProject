@@ -120,7 +120,7 @@ export default function Layout() {
         <div className="flex items-center gap-2.5">
           <img src="/favicon.svg" alt="" className="size-9" />
           <div>
-            <p className="text-sm font-bold tracking-wide text-white">DevLoop SMS</p>
+            <p className="text-sm font-bold tracking-wide text-white">Pathshala360</p>
             <p className="text-[11px] text-white/60">{L('School Management System', 'স্কুল ম্যানেজমেন্ট সিস্টেম')}</p>
           </div>
         </div>
@@ -186,7 +186,7 @@ export default function Layout() {
         <button type="button" className="rounded-lg p-2 text-navy hover:bg-sand lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
           <Menu className="size-5" />
         </button>
-        <p className="truncate text-sm font-semibold text-navy lg:hidden">{school ? nm(school) : 'DevLoop SMS'}</p>
+        <p className="truncate text-sm font-semibold text-navy lg:hidden">{school ? nm(school) : 'Pathshala360'}</p>
         <div className="ml-auto flex items-center gap-2">
           <button
             type="button"

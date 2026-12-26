@@ -11,7 +11,7 @@ const DEMO = [
   { role: 'teacher', email: 'teacher@hmhs.test', password: 'Teacher@2026', name: 'Rehana Parveen' },
   { role: 'parent', email: 'parent@hmhs.test', password: 'Parent@2026', name: 'Md. Rafiqul Islam' },
   { role: 'student', email: 'student@hmhs.test', password: 'Student@2026', name: 'Tanvir Ahmed' },
-  { role: 'superadmin', email: 'admin@devloop.test', password: 'DevLoop@2026', name: 'DevLoop' },
+  { role: 'superadmin', email: 'admin@devloop.test', password: 'DevLoop@2026', name: 'Pathshala360' },
 ];
 
 export default function Login() {
@@ -50,7 +50,7 @@ export default function Login() {
       <section className="relative hidden flex-col justify-between bg-navy p-10 text-white lg:flex">
         <div className="flex items-center gap-3">
           <img src="/favicon.svg" alt="" className="size-10" />
-          <p className="font-bold tracking-wide">DevLoop SMS</p>
+          <p className="font-bold tracking-wide">Pathshala360</p>
         </div>
         <div>
           <p className="text-xs font-bold tracking-[0.16em] text-accent uppercase">{L('Bangla + English school platform', 'বাংলা + ইংরেজি স্কুল প্ল্যাটফর্ম')}</p>
@@ -72,7 +72,7 @@ export default function Login() {
             ))}
           </ul>
         </div>
-        <p className="text-xs text-white/50">Team DevLoop · {L('Software Engineering Project', 'সফটওয়্যার ইঞ্জিনিয়ারিং প্রজেক্ট')}</p>
+        <p className="text-xs text-white/50">Pathshala360 · {L('School Management System', 'স্কুল ম্যানেজমেন্ট সিস্টেম')}</p>
       </section>
 
       <section className="flex flex-col px-5 py-8 sm:px-10">

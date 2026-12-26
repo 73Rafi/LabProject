@@ -1,4 +1,4 @@
-# DevLoop School Management System
+# Pathshala360 School Management System
 
 A web platform in Bangla and English for Bangladeshi secondary schools. It covers admission, daily attendance, exams and results, fees (bKash/Nagad/bank/cash), teachers and routine, notices, SMS to guardians, a parent and student portal, and the head teacher dashboard. It is sold as a service at **BDT 12 per active student per month**. One installation serves many schools, and each school's data is kept separate.
 
@@ -36,7 +36,7 @@ npm test
 | Teacher (class teacher 8-A) | `teacher@hmhs.test` | `Teacher@2026` | Take today's attendance for 8-A, enter Bangla marks for the Annual exam |
 | Parent (two children) | `parent@hmhs.test` | `Parent@2026` | Family timetable, school bus enrollment and tracking, driver call/SMS, attendance, results and fees |
 | Student | `student@hmhs.test` | `Student@2026` | Own attendance, results, fees |
-| DevLoop (platform) | `admin@devloop.test` | `DevLoop@2026` | Schools, MRR, subscription billing, onboard a new school, suspend a school |
+| Pathshala360 (platform) | `admin@devloop.test` | `DevLoop@2026` | Schools, MRR, subscription billing, onboard a new school, suspend a school |
 
 The second pilot school, Savar Ideal School, uses `head@sis.test` / `Head@2026`. Other teacher logins (`kamal@hmhs.test`, `nasrin@hmhs.test`, …) use `Teacher@2026`.
 
@@ -124,7 +124,7 @@ Transport API: `GET/POST /api/transport/routes`, `PUT /api/transport/routes/:id`
 - Data is isolated per school, using the school from the session and never from the request.
 - An audit log records every sensitive action: payments, voids, waivers, publishing, settings changes and accounts.
 
-**Platform (DevLoop)**
+**Platform (Pathshala360)**
 - Onboarding a school creates its classes 6–10 with NCTB subjects and a head teacher account.
 - Monthly subscription invoices are calculated as active students × rate.
 - A suspended school cannot sign in.

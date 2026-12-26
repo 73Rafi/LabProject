@@ -15,7 +15,7 @@ startSmsDispatcher(db);
 
 const app = createApp(db);
 const server = app.listen(config.port, () => {
-  console.log(`[sms] DevLoop School Management System API on http://localhost:${config.port}`);
+  console.log(`[sms] Pathshala360 School Management System API on http://localhost:${config.port}`);
 });
 
 const shutdown = () => {

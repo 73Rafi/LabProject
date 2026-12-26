@@ -41,7 +41,7 @@ export function login(db, { email, password }) {
   if (user.school_id) {
     const school = db.get('SELECT status FROM schools WHERE id = ?', user.school_id);
     if (school?.status !== 'active') {
-      throw new HttpError(403, "This school's subscription is suspended. Please contact DevLoop support.");
+      throw new HttpError(403, "This school's subscription is suspended. Please contact Pathshala360 support.");
     }
   }
   db.run('UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = ? WHERE id = ?', nowIso(), user.id);
